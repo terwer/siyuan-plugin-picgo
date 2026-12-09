@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.3.0](https://github.com/terwer/siyuan-plugin-picgo/compare/siyuan-plugin-picgo-v3.2.2...siyuan-plugin-picgo-v3.3.0) (2026-12-09)
+
+
+### Features
+
+* **zhi-siyuan-picgo:** support uploading remote images ([#880](https://github.com/terwer/siyuan-plugin-picgo/issues/880)) ([7e5c968](https://github.com/terwer/siyuan-plugin-picgo/commit/7e5c968d0a4db95a16ac7ffec3d462bc43ca3ca3))
+
 ## [3.2.2](https://github.com/terwer/siyuan-plugin-picgo/compare/siyuan-plugin-picgo-v3.2.1...siyuan-plugin-picgo-v3.2.2) (2026-11-26)
 ### Bug Fixes
 * **awss3:** normalize forward proxy response headers for AWS SDK ([#877](https://github.com/terwer/siyuan-plugin-picgo/issues/877)) ([#878](https://github.com/terwer/siyuan-plugin-picgo/issues/878)) ([7d6d9dd](https://github.com/terwer/siyuan-plugin-picgo/commit/7d6d9dda71c65877e1ff516be74e82f3ce1e763b))
