@@ -1,4 +1,10 @@
 {
   "picgo": "PicGo",
-  "uploadToBed": "Upload with PicGo plugin"
+  "uploadToBed": "Upload with PicGo plugin",
+  "compressAndReplaceLocal": "Compress and replace with local asset",
+  "compressAndReplaceUpload": "Compress, upload, and replace",
+  "localizeAndReplaceImage": "Save as local asset and replace",
+  "localizeImageProgress": "Saving remote image...",
+  "localizeImageSuccess": "Image saved as a local asset and replaced",
+  "localizeImageError": "Could not save or replace the image"
 }

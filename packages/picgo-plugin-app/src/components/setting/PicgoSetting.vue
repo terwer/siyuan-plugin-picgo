@@ -44,6 +44,11 @@ const runtimeRelevantSiyuanKeys = {
   txtImageSwitch: "粘贴图片和文字混合内容上传",
 } as const
 const isRuntimeRelevantWatchReady = ref(false)
+const compressionFormats = [
+  { key: "jpeg", label: "JPEG", options: ["off", "q90", "q80", "q70"] },
+  { key: "png", label: "PNG", options: ["off", "reencode"] },
+  { key: "gif", label: "GIF", options: ["off", "lossless", "low", "medium", "high"] },
+] as const
 
 const formData = reactive({
   picgoTypeList: [
@@ -126,6 +131,14 @@ const markSiyuanRuntimeReloadRequired = (changedKeys: string[]) => {
 }
 
 onBeforeMount(() => {
+  bundledPicGoSettingForm.value.uploadCompression = {
+    enabled: false,
+    jpeg: "q80",
+    png: "reencode",
+    gif: "lossless",
+    scale: 1,
+    ...bundledPicGoSettingForm.value.uploadCompression,
+  }
   // init siyuan related picgo config
   bundledPicGoSettingForm.value.siyuan = bundledPicGoSettingForm.value.siyuan || {}
   // Legacy keys are kept for config compatibility only. The new paste
@@ -200,6 +213,27 @@ watch(
 
       <div v-if="externalPicGoSettingForm.picgoType === PicgoTypeEnum.Bundled">
         <bundled-picgo-setting :ctx="ctx" :cfg="bundledPicGoSettingForm" />
+        <template v-if="bundledPicGoSettingForm.uploadCompression">
+          <el-form-item :label="t('picgo.compress.enabled')">
+            <el-switch v-model="bundledPicGoSettingForm.uploadCompression.enabled" inline-prompt size="small" />
+          </el-form-item>
+          <el-form-item :label="t('picgo.compress.scale')">
+            <div>
+              <el-input-number v-model="bundledPicGoSettingForm.uploadCompression.scale" :min="0.1" :max="3" :step="0.1" :value-on-clear="1" />
+              <div class="form-item-tip">{{ t("picgo.compress.scale.tip") }}</div>
+            </div>
+          </el-form-item>
+          <el-form-item v-for="format in compressionFormats" :key="format.key" :label="format.label">
+            <el-select v-model="bundledPicGoSettingForm.uploadCompression[format.key]">
+              <el-option
+                v-for="option in format.options"
+                :key="option"
+                :value="option"
+                :label="t(`picgo.compress.${option}`)"
+              />
+            </el-select>
+          </el-form-item>
+        </template>
       </div>
       <div v-else>
         <el-form-item :label="t('setting.picgo.external.mode.label')" required>

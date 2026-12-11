@@ -256,7 +256,7 @@ class UniversalPicGo extends EventEmitter implements IPicGo {
     unsetByPath(this.getConfig(key), propName)
   }
 
-  async upload(input?: any[]): Promise<IImgInfo[] | Error> {
+  async upload(input?: any[], options?: { skipCompression?: boolean }): Promise<IImgInfo[] | Error> {
     if (this.configPath === "") {
       this.log.error("The configuration file only supports JSON format.")
       return []
@@ -277,14 +277,14 @@ class UniversalPicGo extends EventEmitter implements IPicGo {
             if (!shouldKeepAfterUploading) fs.promises.rm(imgPath).catch((e: any) => this.log.error(e))
           }
         })
-        const { output } = await this.lifecycle.start([imgPath])
+        const { output } = await this.lifecycle.start([imgPath], options)
         return output
       } catch (e) {
         this.emit(IBuildInEvent.FAILED, e)
         throw e
       }
     } else {
-      const { output } = await this.lifecycle.start(input)
+      const { output } = await this.lifecycle.start(input, options)
       return output
     }
   }

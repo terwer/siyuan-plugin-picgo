@@ -154,3 +154,4 @@ export type {
 export type { SiyuanConfigLike } from "./lib/siyuanConfigLike"
 export type { ISiyuanPicGoHeadlessManager } from "./lib/SiyuanPicGoHeadlessManager"
 export type { UploadMarkdownImagesOptions } from "./lib/types"
+export { compressImageFile } from "universal-picgo"
