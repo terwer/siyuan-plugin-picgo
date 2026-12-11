@@ -55,6 +55,9 @@ importers:
       dayjs:
         specifier: ^1.11.11
         version: 1.11.11
+      gifsicle-wasm-browser:
+        specifier: 1.5.19
+        version: 1.5.19
       hash.js:
         specifier: ^1.1.7
         version: 1.1.7
@@ -2719,6 +2722,9 @@ packages:
   get-stream@6.0.1:
     resolution: {integrity: sha512-ts6Wi+2j3jQjqi70w5AlN8DFnkSwC+MqmxEzdEALB2qXZYV3X/b1CTfgPLGJNMeAWxdPfU8FO1ms3NUfaHCPYg==}
     engines: {node: '>=10'}
+
+  gifsicle-wasm-browser@1.5.19:
+    resolution: {integrity: sha512-f2j2QXvryrxake2DdeAaI96LfZ8adb62UUs9C2eNuQiTDiysh9aBPmyw1Q8fHe+x+is+RHXDEXvVQSELONwmhw==}
 
   git-raw-commits@2.0.11:
     resolution: {integrity: sha512-VnctFhw+xfj8Va1xtfEqCUD2XDrbAPSJx+hSrE5K7fGdjZruW7XV+QOrN7LF/RJyvspRiD2I0asWsxFp0ya26A==}
@@ -7668,6 +7674,8 @@ snapshots:
       es-object-atoms: 1.1.2
 
   get-stream@6.0.1: {}
+
+  gifsicle-wasm-browser@1.5.19: {}
 
   git-raw-commits@2.0.11:
     dependencies:

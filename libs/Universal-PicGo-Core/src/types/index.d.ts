@@ -111,7 +111,7 @@ export interface IPicGo extends EventEmitter {
   /**
    * upload gogogo
    */
-  upload: (input?: any[]) => Promise<IImgInfo[] | Error>
+  upload: (input?: any[], options?: { skipCompression?: boolean }) => Promise<IImgInfo[] | Error>
 
   readonly storageMode: "sync" | "async"
   reloadConfigAsync: () => Promise<IConfig>
@@ -297,6 +297,7 @@ export interface IAwsS3Config {
   pathStyleAccess?: boolean
   rejectUnauthorized?: boolean
   acl?: ObjectCannedACL | undefined
+  uploadTimeoutSeconds?: number | string
   // S3或S3兼容服务一般支持对桶设置CORS策略，优先修改桶的CORS策略
   // SiYuan 桌面版没有CORS问题
   // SiYuan 内置的 CORS Proxy 在iOS版上没跑通
@@ -335,6 +336,13 @@ export interface IConfig {
   }
   debug?: boolean
   silent?: boolean
+  uploadCompression?: {
+    enabled: boolean
+    jpeg: "off" | "q90" | "q80" | "q70"
+    png: "off" | "reencode"
+    gif: "off" | "lossless" | "low" | "medium" | "high"
+    scale?: number
+  }
   settings?: {
     logLevel?: string[]
     logPath?: string

@@ -67,6 +67,7 @@ describe("PicGoRequestWrapper", () => {
       },
       data: Buffer.from("image-content"),
       proxy: true,
+      timeout: 60_000,
       resolveWithFullResponse: true,
     } as any)
 
@@ -79,6 +80,7 @@ describe("PicGoRequestWrapper", () => {
     const forwarded = request.mock.calls[0][0]
     expect(forwarded.url).toBe(`${currentOrigin}/api/network/forwardProxy`)
     expect(forwarded.method).toBe("POST")
+    expect(forwarded.data.timeout).toBe(60_000)
     expect(forwarded.data.url).toBe("https://example-bucket.oss-cn-beijing.aliyuncs.com/test/image.jpg")
     expect(forwarded.data.headers[0]).toMatchObject({
       Host: "example-bucket.oss-cn-beijing.aliyuncs.com",
@@ -185,6 +187,7 @@ describe("PicGoRequestWrapper", () => {
     } as any)
 
     expect(request.mock.calls[0][0].url).toBe(`${currentOrigin}/api/network/forwardProxy`)
+    expect(request.mock.calls[0][0].data.timeout).toBe(7000)
     expect(response).toEqual({
       code: 200,
       message: "success",

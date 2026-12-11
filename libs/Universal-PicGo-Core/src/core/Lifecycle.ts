@@ -11,6 +11,7 @@ import { EventEmitter } from "../utils/nodePolyfill"
 import { ILifecyclePlugins, IPicGo, IPlugin, Undefinable } from "../types"
 import { createContext } from "../utils/createContext"
 import { IBuildInEvent } from "../utils/enums"
+import { compressUploadImages } from "../plugins/uploadCompression"
 
 export class Lifecycle extends EventEmitter {
   private readonly ctx: IPicGo
@@ -20,7 +21,7 @@ export class Lifecycle extends EventEmitter {
     this.ctx = ctx
   }
 
-  async start(input: any[]): Promise<IPicGo> {
+  async start(input: any[], options?: { skipCompression?: boolean }): Promise<IPicGo> {
     // ensure every upload process has an unique context
     const ctx = createContext(this.ctx)
     try {
@@ -34,7 +35,7 @@ export class Lifecycle extends EventEmitter {
       // lifecycle main
       await this.beforeTransform(ctx)
       await this.doTransform(ctx)
-      await this.beforeUpload(ctx)
+      await this.beforeUpload(ctx, options?.skipCompression)
       await this.doUpload(ctx)
       await this.afterUpload(ctx)
       return ctx
@@ -68,10 +69,11 @@ export class Lifecycle extends EventEmitter {
     return ctx
   }
 
-  private async beforeUpload(ctx: IPicGo): Promise<IPicGo> {
+  private async beforeUpload(ctx: IPicGo, skipCompression?: boolean): Promise<IPicGo> {
     ctx.emit(IBuildInEvent.UPLOAD_PROGRESS, 60)
     ctx.emit(IBuildInEvent.BEFORE_UPLOAD, ctx)
     await this.handlePlugins(ctx.helper.beforeUploadPlugins, ctx)
+    if (!skipCompression) await compressUploadImages(ctx)
     return ctx
   }
 

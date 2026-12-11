@@ -148,6 +148,10 @@ export interface IUploadResult {
 }
 
 function createS3Client(ctx: IPicGo, opts: IAwsS3Config): S3Client {
+  const timeoutSeconds = Number(opts.uploadTimeoutSeconds)
+  const uploadTimeout = Number.isInteger(timeoutSeconds) && timeoutSeconds >= 1 && timeoutSeconds <= 600
+    ? timeoutSeconds * 1000
+    : 60_000
   let sslEnabled = true
   try {
     const u = new URL(opts.endpoint!)
@@ -167,7 +171,7 @@ function createS3Client(ctx: IPicGo, opts: IAwsS3Config): S3Client {
     forcePathStyle: opts.pathStyleAccess,
 
     // By default, it's NodeHttpHandler from "@smithy/node-http-handler"
-    requestHandler: new PicGoHttpHandler(ctx, { keepAlive: false }, opts.rejectUnauthorized, opts.corsProxy),
+    requestHandler: new PicGoHttpHandler(ctx, { keepAlive: false, requestTimeout: uploadTimeout }, opts.rejectUnauthorized, opts.corsProxy),
   }
 
   const client = new S3Client(clientOptions)

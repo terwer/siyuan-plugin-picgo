@@ -1,4 +1,10 @@
 {
   "picgo": "PicGo 图床",
-  "uploadToBed": "上传到PicGo图床"
+  "uploadToBed": "上传到PicGo图床",
+  "compressAndReplaceLocal": "本地压缩并替换",
+  "compressAndReplaceUpload": "压缩后上传并替换",
+  "localizeAndReplaceImage": "保存为本地资源并替换",
+  "localizeImageProgress": "正在保存图床图片...",
+  "localizeImageSuccess": "图片已保存为本地附件并替换",
+  "localizeImageError": "保存或替换图片失败"
 }

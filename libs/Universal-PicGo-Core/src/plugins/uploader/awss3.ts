@@ -221,6 +221,21 @@ const config = (ctx: IPicGo): IPluginConfig[] => {
       },
     },
     {
+      name: "uploadTimeoutSeconds",
+      type: "input",
+      default: String(userConfig.uploadTimeoutSeconds ?? 60),
+      required: false,
+      get prefix() {
+        return ctx.i18n.translate<ILocalesKey>("PICBED_AWSS3PLIST_UPLOAD_TIMEOUT")
+      },
+      get alias() {
+        return ctx.i18n.translate<ILocalesKey>("PICBED_AWSS3PLIST_UPLOAD_TIMEOUT")
+      },
+      get message() {
+        return ctx.i18n.translate<ILocalesKey>("PICBED_AWSS3PLIST_MESSAGE_UPLOAD_TIMEOUT")
+      },
+    },
+    {
       name: "corsProxy",
       type: "confirm",
       default: userConfig.corsProxy,
