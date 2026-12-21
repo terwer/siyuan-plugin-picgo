@@ -1,10 +1,14 @@
 # Changelog
 
-## [3.3.0](https://github.com/terwer/siyuan-plugin-picgo/compare/siyuan-plugin-picgo-v3.2.2...siyuan-plugin-picgo-v3.3.0) (2026-12-09)
+## [3.4.0](https://github.com/terwer/siyuan-plugin-picgo/compare/siyuan-plugin-picgo-v3.3.0...siyuan-plugin-picgo-v3.4.0) (2026-12-21)
 ### Features
+* **picgo:** 增加图片压缩、本地图替换和 s3 超时设置 ([493d599](https://github.com/terwer/siyuan-plugin-picgo/commit/493d599744295ca6b861676c86103b824ad8d342))
+### Bug Fixes
+* **picgo:** 修复压缩替换取图路径与类型/i18n问题 ([7afa360](https://github.com/terwer/siyuan-plugin-picgo/commit/7afa36081d60bae0e86e76f2336d82a0f14e464b))
+* **zhi-siyuan-picgo:** persist multi-image upload cache and aggregate errors ([#893](https://github.com/terwer/siyuan-plugin-picgo/issues/893)) ([14e7ca6](https://github.com/terwer/siyuan-plugin-picgo/commit/14e7ca683d2c3a28e4794ae629cccc4d560f4227))
+## [3.3.0](https://github.com/terwer/siyuan-plugin-picgo/compare/siyuan-plugin-picgo-v3.2.2...siyuan-plugin-picgo-v3.3.0) (2026-12-09)
 * **zhi-siyuan-picgo:** support uploading remote images ([#880](https://github.com/terwer/siyuan-plugin-picgo/issues/880)) ([7e5c968](https://github.com/terwer/siyuan-plugin-picgo/commit/7e5c968d0a4db95a16ac7ffec3d462bc43ca3ca3))
 ## [3.2.2](https://github.com/terwer/siyuan-plugin-picgo/compare/siyuan-plugin-picgo-v3.2.1...siyuan-plugin-picgo-v3.2.2) (2026-11-26)
-### Bug Fixes
 * **awss3:** normalize forward proxy response headers for AWS SDK ([#877](https://github.com/terwer/siyuan-plugin-picgo/issues/877)) ([#878](https://github.com/terwer/siyuan-plugin-picgo/issues/878)) ([7d6d9dd](https://github.com/terwer/siyuan-plugin-picgo/commit/7d6d9dda71c65877e1ff516be74e82f3ce1e763b))
 ## [3.2.1](https://github.com/terwer/siyuan-plugin-picgo/compare/siyuan-plugin-picgo-v3.2.0...siyuan-plugin-picgo-v3.2.1) (2026-11-21)
 ### Miscellaneous

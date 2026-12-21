@@ -10,25 +10,21 @@ Your favorite PicGo image bed is still available in siyuan-notes, wuhu~
 
 Only the three most recent 3.x minor versions are kept here, with patch releases folded into their minor version.
 
+- **v3.4.x**
+  - Added image compression (JPEG/PNG/GIF) with proportional scaling from 0.1x to 3x
+  - Compress and replace as a local asset, compress, upload and replace, or save a remote image as a local asset and replace it via the context menu
+  - Configurable S3 upload timeout
+  - Fixed image path resolution, MIME/type validation and i18n for compression and replacement
+  - Multi-image uploads now persist the upload cache and aggregate upload errors
+- **v3.3.x**
+  - Support uploading remote (external) images
 - **v3.2.x**
   - Image uploads are scoped to the focused block
   - The drag upload image limit is configurable
   - Headless upload resolves database images from Markdown and replaces them exactly
   - Fixed active document detection for focused tabs and when a rich title protyle comes first
+  - Fixed AWS S3 forward proxy response header normalization for the AWS SDK
   - Upgraded the js-md5 dependency
-- **v3.1.x**
-  - SM.MS uploads now go to S.EE after the SM.MS migration
-  - Paste upload and link replacement are independent
-  - Fixed a missing PicListUploader import
-  - The plugin entry remains a single self-contained file
-  - The console prints warnings and errors by default, keeping only key upload start/finish lines
-  - Added project-level Electron CDP config for dev tooling and excluded the CDP endpoint from the HTTP proxy
-  - Upgraded zhi dependencies and a batch of dev dependencies (including dependabot updates)
-- **v3.0.x**
-  - PicGo config is now stored in the workspace and accessed through an async facade
-  - HarmonyOS support
-  - Documents without images skip uploader validation
-  - The bazaar manifest conforms to the new spec
 
 See [CHANGELOG.md](./CHANGELOG.md) for the full history.
 
