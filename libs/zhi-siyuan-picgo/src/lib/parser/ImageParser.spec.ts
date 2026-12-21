@@ -134,4 +134,73 @@ describe("test ImageParser", (): void => {
 
     expect(result).toBe(`![a](${originUrl})`)
   })
+
+  it("parses angle-bracket, protocol-relative and HTML remote images in document order", () => {
+    const markdown = [
+      '<img src="https://cdn.example.com/html.png" alt="html">',
+      '![angle](<https://cdn.example.com/angle.png> "Angle")',
+      "![proto](//cdn.example.com/proto.png?x=1)",
+      "![plain](http://cdn.example.com/plain.png)",
+    ].join("\n")
+
+    const parsedImages = imageParser.parseRemoteImagesToArray(markdown)
+
+    expect(parsedImages).toEqual([
+      { url: "https://cdn.example.com/html.png", alt: "html", title: "", isLocal: false, blockId: "" },
+      { url: "https://cdn.example.com/angle.png", alt: "angle", title: "Angle", isLocal: false, blockId: "" },
+      { url: "//cdn.example.com/proto.png?x=1", alt: "proto", title: "", isLocal: false, blockId: "" },
+      { url: "http://cdn.example.com/plain.png", alt: "plain", title: "", isLocal: false, blockId: "" },
+    ])
+  })
+
+  it("parses HTML img tags with single-quoted src and mixed-case tags", () => {
+    const markdown = `<IMG class="x" src='https://cdn.example.com/upper.png' alt='Upper'>`
+
+    const parsedImages = imageParser.parseRemoteImagesToArray(markdown)
+
+    expect(parsedImages).toEqual([
+      { url: "https://cdn.example.com/upper.png", alt: "Upper", title: "", isLocal: false, blockId: "" },
+    ])
+  })
+
+  it("includes new remote syntaxes when parsing all images with dedupe", () => {
+    const markdown = [
+      "![a](<https://cdn.example.com/a.png>)",
+      "<img src='https://cdn.example.com/a.png'>",
+      "![b](//cdn.example.com/b.png)",
+      "![local](assets/local.png)",
+    ].join("\n")
+
+    const parsedImages = imageParser.parseImagesToArray(markdown)
+
+    expect(parsedImages).toEqual([
+      { url: "https://cdn.example.com/a.png", alt: "a", title: "", isLocal: false, blockId: "" },
+      { url: "//cdn.example.com/b.png", alt: "b", title: "", isLocal: false, blockId: "" },
+      { url: "assets/local.png", alt: "local", title: "", isLocal: true, blockId: "" },
+    ])
+  })
+
+  it("replaces angle-bracket and protocol-relative remote image links", () => {
+    const angleUrl = "https://cdn.example.com/angle.png"
+    const protoUrl = "//cdn.example.com/proto.png?x=1"
+    const angleItem = new ImageItem(angleUrl, "https://bed.example.com/angle.png", false, "angle", "")
+    const protoItem = new ImageItem(protoUrl, "https://bed.example.com/proto.png", false, "proto", "")
+    const markdown = `![angle](<${angleUrl}>)\n![proto](${protoUrl})`
+
+    const result = imageParser.replaceRemoteImagesWithImageItemArray(markdown, [angleItem, protoItem])
+
+    expect(result).toBe("![angle](<https://bed.example.com/angle.png>)\n![proto](https://bed.example.com/proto.png)")
+  })
+
+  it("replaces remote image URLs inside HTML img tags and keeps failed tags unchanged", () => {
+    const okUrl = "https://cdn.example.com/ok.png"
+    const badUrl = "https://cdn.example.com/bad.png"
+    const okItem = new ImageItem(okUrl, "https://bed.example.com/ok.png", false, "ok", "")
+    const badItem = new ImageItem(badUrl, badUrl, false, "bad", "")
+    const markdown = `<img src="${okUrl}" alt="ok">\n<img src='${badUrl}' alt='bad'>`
+
+    const result = imageParser.replaceRemoteImagesWithImageItemArray(markdown, [okItem, badItem])
+
+    expect(result).toBe(`<img src="https://bed.example.com/ok.png" alt="ok">\n<img src='${badUrl}' alt='bad'>`)
+  })
 })

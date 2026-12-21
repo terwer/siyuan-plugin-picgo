@@ -38,6 +38,18 @@ import {
   isSiyuanPicGoMigrationMarkedDone,
 } from "./siyuanPicgoMigrationState"
 
+const formatUploadReason = (error: unknown): string => {
+  if (error instanceof Error) {
+    return error.message || error.toString()
+  }
+  return String(error ?? "")
+}
+
+const formatUploadFailure = (url: string, reason: string): string => {
+  const normalizedReason = String(reason ?? "").trim()
+  return normalizedReason ? `图片上传失败: ${url}（${normalizedReason}）` : `图片上传失败: ${url}`
+}
+
 /**
  * Picgo与文章交互的通用方法
  */
@@ -412,6 +424,11 @@ class SiyuanPicgoPostApi {
 
       const replaceMap = {} as Record<string, ImageItem>
       const remoteImageItems: ImageItem[] = []
+      // 每次上传都必须基于最新的文档属性：uploadSingleImageToBed 会读取传入 attrs
+      // 中的 fileMap 并整段写回，沿用初始 attrs 会让后一张图覆盖前一张图的映射。
+      let currentAttrs = attrs
+      const failures: string[] = []
+      let uploadAttemptCount = 0
       for (let i = 0; i < imageItemArray.length; i++) {
         const imageItem = imageItemArray[i]
         if (imageItem.originUrl.startsWith("assets/")) {
@@ -433,42 +450,42 @@ class SiyuanPicgoPostApi {
           }
         }
 
-        let newattrs: any
-        let isLocal: boolean
-        let newImageItem: ImageItem
+        let newImageItem: ImageItem | undefined
+        uploadAttemptCount++
         try {
           // 实际上传逻辑；外链图片需要 forceUpload 才会真正走 PicGo。
-          await this.uploadSingleImageToBed(pageId, attrs, imageItem, !imageItem.isLocal)
+          await this.uploadSingleImageToBed(pageId, currentAttrs, imageItem, !imageItem.isLocal)
           // 上传完成，需要获取最新链接
-          newattrs = await this.siyuanApi.getBlockAttrs(pageId)
-          isLocal = false
-          const newfileMap = JsonUtil.safeParse<any>(newattrs[SIYUAN_PICGO_FILE_MAP_KEY], {})
-          newImageItem = newfileMap[imageItem.hash]
+          const newattrs = await this.siyuanApi.getBlockAttrs(pageId)
+          const newfileMap = JsonUtil.safeParse<any>(newattrs?.[SIYUAN_PICGO_FILE_MAP_KEY], {})
+          newImageItem = newfileMap?.[imageItem.hash]
+          if (newImageItem) {
+            // 只有确认本次映射已经写入才同步给下一轮。
+            currentAttrs = newattrs
+          } else {
+            failures.push(formatUploadFailure(imageItem.originUrl, "上传后未找到图片映射"))
+          }
         } catch (e: any) {
-          newattrs = attrs
-          isLocal = true
-          newImageItem = imageItem
-          ret.flag = false
-          ret.errmsg = e.toString()
+          // 失败分支不更新 currentAttrs，避免错误状态污染后续上传使用的有效属性。
+          failures.push(formatUploadFailure(imageItem.originUrl, formatUploadReason(e)))
         }
 
         if (!newImageItem) {
-          ret.flag = false
-          ret.errmsg = ret.errmsg || `图片上传失败: ${imageItem.originUrl}`
+          // 失败时保留原始图片链接：本地图片在 replaceMap 中仍是原始项，
+          // 外链图片不加入 remoteImageItems。
           continue
         }
 
-        // 无论成功失败都要保存元数据，失败了当做本地图片
         const replaceItem = new ImageItem(
           newImageItem.originUrl,
           newImageItem.url,
-          isLocal,
+          false,
           newImageItem.alt,
           newImageItem.title
         )
         if (imageItem.isLocal) {
           replaceMap[imageItem.hash] = replaceItem
-        } else if (!isLocal) {
+        } else {
           // 外链图片成功上传后才替换；失败时保留原始外链。
           remoteImageItems.push(replaceItem)
         }
@@ -480,7 +497,10 @@ class SiyuanPicgoPostApi {
         ret.mdContent = this.imageParser.replaceRemoteImagesWithImageItemArray(ret.mdContent, remoteImageItems)
       }
 
-      ret.flag = true
+      // 部分图片失败时成功项照常替换，flag 保持 true 并通过 errmsg 汇总全部失败；
+      // 所有尝试上传的图片都失败时 flag=false，errmsg 同样汇总全部失败。
+      ret.flag = uploadAttemptCount === 0 || failures.length < uploadAttemptCount
+      ret.errmsg = failures.join("\n")
     } catch (e: any) {
       ret.flag = false
       ret.errmsg = e.toString()
@@ -541,8 +561,9 @@ class SiyuanPicgoPostApi {
           imageFullPath = imageItem.url
         }
       } else {
-        // 外链图片直接使用原始 URL；浏览器环境也直接上传 URL。
-        imageFullPath = imageItem.url
+        // 外链图片直接使用原始 URL；协议相对地址补成 https 供 PicGo 下载，
+        // 缓存键与正文替换仍保留原始 URL。
+        imageFullPath = imageItem.url.startsWith("//") ? `https:${imageItem.url}` : imageItem.url
       }
     }
 

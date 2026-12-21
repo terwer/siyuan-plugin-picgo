@@ -245,6 +245,228 @@ describe("SiyuanPicgoPostApi.uploadPostImagesToBed", () => {
     expect(api.uploadSingleImageToBed).not.toHaveBeenCalled()
     expect(result.mdContent).toBe(markdown)
   })
+
+  const createUploadingApi = (
+    uploadImpl: (api: any, pageId: string, attrs: any, imageItem: ImageItem) => Promise<void>
+  ) => {
+    const api = Object.create(SiyuanPicgoPostApi.prototype) as any
+    api.logger = { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() }
+    api.imageParser = new ImageParser()
+    api.siyuanConfig = { apiUrl: "http://kernel" }
+    const blockAttrs: Record<string, any> = {}
+    api.blockAttrs = blockAttrs
+    api.siyuanApi = {
+      getImageBlocksByID: vi.fn(async () => []),
+      getBlockAttrs: vi.fn(async () => ({ ...blockAttrs })),
+      setBlockAttrs: vi.fn(async (_pageId: string, attrs: Record<string, any>) => {
+        Object.assign(blockAttrs, attrs)
+      }),
+    }
+    api.uploadSingleImageToBed = vi.fn(async (pageId: string, attrs: any, imageItem: ImageItem) => {
+      await uploadImpl(api, pageId, attrs, imageItem)
+    })
+    return api
+  }
+
+  const persistUploadedImage = async (
+    api: any,
+    pageId: string,
+    attrs: any,
+    imageItem: ImageItem,
+    uploadedUrl: string
+  ) => {
+    const fileMap = JSON.parse(attrs?.[SIYUAN_PICGO_FILE_MAP_KEY] ?? "{}")
+    const uploaded = new ImageItem(imageItem.originUrl, uploadedUrl, false, imageItem.alt, imageItem.title)
+    uploaded.hash = imageItem.hash
+    fileMap[imageItem.hash] = uploaded
+    await api.siyuanApi.setBlockAttrs(pageId, {
+      [SIYUAN_PICGO_FILE_MAP_KEY]: JSON.stringify(fileMap),
+    })
+  }
+
+  it("persists every file-map entry when uploading multiple local images", async () => {
+    const api = createUploadingApi(async (currentApi, pageId, attrs, imageItem) => {
+      await persistUploadedImage(currentApi, pageId, attrs, imageItem, `https://bed/${imageItem.name}`)
+    })
+    api.parsePostImages = vi.fn(async () => [
+      { url: "assets/a.png", alt: "a", title: "", isLocal: true, blockId: "" },
+      { url: "assets/b.png", alt: "b", title: "", isLocal: true, blockId: "" },
+      { url: "assets/c.png", alt: "c", title: "", isLocal: true, blockId: "" },
+    ])
+    const markdown = "![a](assets/a.png)\n![b](assets/b.png)\n![c](assets/c.png)"
+
+    const result = await api.uploadPostImagesToBed("page-1", {}, markdown)
+
+    expect(api.uploadSingleImageToBed).toHaveBeenCalledTimes(3)
+    const persistedMap = JSON.parse(api.blockAttrs[SIYUAN_PICGO_FILE_MAP_KEY] ?? "{}")
+    expect(Object.keys(persistedMap)).toHaveLength(3)
+    expect(result.hasImages).toBe(true)
+    expect(result.flag).toBe(true)
+    expect(result.errmsg).toBe("")
+    expect(result.mdContent).toBe(
+      "![a](https://bed/a.png)\n![b](https://bed/b.png)\n![c](https://bed/c.png)"
+    )
+
+    // 第二张、第三张上传时传入的 attrs 必须包含此前已保存的全部映射
+    const secondMap = JSON.parse(api.uploadSingleImageToBed.mock.calls[1][1][SIYUAN_PICGO_FILE_MAP_KEY])
+    const thirdMap = JSON.parse(api.uploadSingleImageToBed.mock.calls[2][1][SIYUAN_PICGO_FILE_MAP_KEY])
+    expect(Object.keys(secondMap)).toHaveLength(1)
+    expect(Object.keys(thirdMap)).toHaveLength(2)
+  })
+
+  it("does not upload again when publishing multiple local images repeatedly", async () => {
+    const api = createUploadingApi(async (currentApi, pageId, attrs, imageItem) => {
+      await persistUploadedImage(currentApi, pageId, attrs, imageItem, `https://bed/${imageItem.name}`)
+    })
+    api.parsePostImages = vi.fn(async () => [
+      { url: "assets/a.png", alt: "a", title: "", isLocal: true, blockId: "" },
+      { url: "assets/b.png", alt: "b", title: "", isLocal: true, blockId: "" },
+    ])
+    const markdown = "![a](assets/a.png)\n![b](assets/b.png)"
+
+    const first = await api.uploadPostImagesToBed("page-1", {}, markdown)
+    expect(api.uploadSingleImageToBed).toHaveBeenCalledTimes(2)
+
+    const second = await api.uploadPostImagesToBed("page-1", { ...api.blockAttrs }, markdown)
+
+    expect(api.uploadSingleImageToBed).toHaveBeenCalledTimes(2)
+    expect(second.flag).toBe(true)
+    expect(second.errmsg).toBe("")
+    expect(second.mdContent).toBe(first.mdContent)
+  })
+
+  it("uploads angle-bracket, protocol-relative and HTML remote images and reuses cache on repeat publish", async () => {
+    const api = createUploadingApi(async (currentApi, pageId, attrs, imageItem) => {
+      await persistUploadedImage(
+        currentApi,
+        pageId,
+        attrs,
+        imageItem,
+        `https://bed.example.com/${imageItem.alt || "image"}.png`
+      )
+    })
+    const markdown = [
+      "![angle](<https://cdn.example.com/angle.png>)",
+      "![proto](//cdn.example.com/proto.png?x=1)",
+      '<img src="https://cdn.example.com/html.png" alt="html">',
+    ].join("\n")
+
+    const first = await api.uploadPostImagesToBed("page-1", {}, markdown, { includeRemoteImages: true })
+
+    expect(api.uploadSingleImageToBed).toHaveBeenCalledTimes(3)
+    expect(api.uploadSingleImageToBed.mock.calls.map((call: any[]) => call[2].originUrl)).toEqual([
+      "https://cdn.example.com/angle.png",
+      "//cdn.example.com/proto.png?x=1",
+      "https://cdn.example.com/html.png",
+    ])
+    expect(api.uploadSingleImageToBed.mock.calls.every((call: any[]) => call[3] === true)).toBe(true)
+    expect(Object.keys(JSON.parse(api.blockAttrs[SIYUAN_PICGO_FILE_MAP_KEY] ?? "{}"))).toHaveLength(3)
+    expect(first.flag).toBe(true)
+    expect(first.errmsg).toBe("")
+    expect(first.mdContent).toContain("![angle](<https://bed.example.com/angle.png>)")
+    expect(first.mdContent).toContain("![proto](https://bed.example.com/proto.png)")
+    expect(first.mdContent).toContain('<img src="https://bed.example.com/html.png" alt="html">')
+
+    const second = await api.uploadPostImagesToBed("page-1", { ...api.blockAttrs }, markdown, {
+      includeRemoteImages: true,
+    })
+
+    expect(api.uploadSingleImageToBed).toHaveBeenCalledTimes(3)
+    expect(second.flag).toBe(true)
+    expect(second.errmsg).toBe("")
+    expect(second.mdContent).toBe(first.mdContent)
+  })
+
+  it("aggregates all failures and keeps flag=true when some images fail", async () => {
+    const api = createUploadingApi(async (currentApi, pageId, attrs, imageItem) => {
+      if (imageItem.originUrl.endsWith("/bad-a.png")) {
+        throw new Error("download failed: a")
+      }
+      if (imageItem.originUrl.endsWith("/bad-b.png")) {
+        throw new Error("download failed: b")
+      }
+      await persistUploadedImage(currentApi, pageId, attrs, imageItem, "https://bed.example.com/ok.png")
+    })
+    const markdown = [
+      "![a](https://cdn.example.com/bad-a.png)",
+      "![ok](https://cdn.example.com/ok.png)",
+      "![b](https://cdn.example.com/bad-b.png)",
+    ].join("\n")
+
+    const result = await api.uploadPostImagesToBed("page-1", {}, markdown, { includeRemoteImages: true })
+
+    expect(api.uploadSingleImageToBed).toHaveBeenCalledTimes(3)
+    expect(result.hasImages).toBe(true)
+    expect(result.flag).toBe(true)
+    expect(result.errmsg).toContain("https://cdn.example.com/bad-a.png")
+    expect(result.errmsg).toContain("download failed: a")
+    expect(result.errmsg).toContain("https://cdn.example.com/bad-b.png")
+    expect(result.errmsg).toContain("download failed: b")
+    expect(result.errmsg).not.toContain("https://cdn.example.com/ok.png")
+    expect(result.mdContent).toContain("![a](https://cdn.example.com/bad-a.png)")
+    expect(result.mdContent).toContain("![ok](https://bed.example.com/ok.png)")
+    expect(result.mdContent).toContain("![b](https://cdn.example.com/bad-b.png)")
+
+    // 失败图片不写入 fileMap，也不污染后续上传使用的 attrs
+    expect(Object.keys(JSON.parse(api.blockAttrs[SIYUAN_PICGO_FILE_MAP_KEY] ?? "{}"))).toHaveLength(1)
+    expect(api.uploadSingleImageToBed.mock.calls[1][1]).toEqual({})
+    const thirdCallAttrsMap = JSON.parse(
+      api.uploadSingleImageToBed.mock.calls[2][1][SIYUAN_PICGO_FILE_MAP_KEY] ?? "{}"
+    )
+    expect(Object.keys(thirdCallAttrsMap)).toHaveLength(1)
+  })
+
+  it("returns flag=false with every failure aggregated when all images fail", async () => {
+    const api = createUploadingApi(async () => {
+      throw new Error("uploader unavailable")
+    })
+    const markdown = [
+      "![a](https://cdn.example.com/a.png)",
+      "![b](https://cdn.example.com/b.png)",
+    ].join("\n")
+
+    const result = await api.uploadPostImagesToBed("page-1", {}, markdown, { includeRemoteImages: true })
+
+    expect(result.hasImages).toBe(true)
+    expect(result.flag).toBe(false)
+    expect(result.errmsg).toContain("https://cdn.example.com/a.png")
+    expect(result.errmsg).toContain("https://cdn.example.com/b.png")
+    expect(result.errmsg.match(/uploader unavailable/g)).toHaveLength(2)
+    expect(result.mdContent).toBe(markdown)
+  })
+})
+
+describe("SiyuanPicgoPostApi.uploadSingleImageToBed", () => {
+  it("uploads protocol-relative remote images via https and keeps the original URL as cache key", async () => {
+    const api = Object.create(SiyuanPicgoPostApi.prototype) as any
+    api.logger = { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() }
+    api.isSiyuanOrSiyuanNewWin = false
+    const ctx = {
+      reloadConfigAsync: vi.fn(async () => undefined),
+      getConfig: vi.fn(() => false),
+    }
+    api.ctx = vi.fn(() => ctx)
+    api.originalUpload = vi.fn(async () => [{ imgUrl: "https://bed.example.com/proto.png" }])
+    api.siyuanApi = {
+      setBlockAttrs: vi.fn(async () => undefined),
+    }
+    const originUrl = "//cdn.example.com/proto.png?x=1"
+    const remoteItem = new ImageItem(originUrl, originUrl, false, "proto", "")
+
+    await api.uploadSingleImageToBed("page-1", {}, remoteItem, true)
+
+    expect(api.originalUpload).toHaveBeenCalledWith(["https://cdn.example.com/proto.png?x=1"])
+    expect(api.siyuanApi.setBlockAttrs).toHaveBeenCalledWith(
+      "page-1",
+      expect.objectContaining({ [SIYUAN_PICGO_FILE_MAP_KEY]: expect.any(String) })
+    )
+    const savedMap = JSON.parse(api.siyuanApi.setBlockAttrs.mock.calls[0][1][SIYUAN_PICGO_FILE_MAP_KEY])
+    expect(savedMap[getFileHash(originUrl)]).toMatchObject({
+      originUrl,
+      url: "https://bed.example.com/proto.png",
+      isLocal: false,
+    })
+  })
 })
 
 describe("SiyuanPicgoPostApi.getImageBlocksInScope", () => {
