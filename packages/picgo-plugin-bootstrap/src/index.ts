@@ -39,8 +39,14 @@ export default class PicgoPlugin extends Plugin {
   private siyuanApi?: any
   private pasteTakeoverSnapshot?: PasteTakeoverConfig
 
-  constructor(options: { app: App; id: string; name: string; i18n: IObject }) {
-    super(options)
+  constructor(options: { app: App; id?: string; name: string; displayName?: string; i18n: IObject }) {
+    super({
+      ...options,
+      // 与 plugin.json 中的默认 displayName 保持一致；宿主传入时优先使用宿主值。
+      displayName: options.displayName ?? "PicGo picbed",
+      // 思源 i18n 文件均为字符串表，与 Plugin 基类声明对齐。
+      i18n: options.i18n as unknown as Record<string, string>,
+    })
 
     this.logger = simpleLogger("index", "picgo-plugin", isDev)
     this.pasteEventAdapter = new PasteEventAdapter()
@@ -230,18 +236,20 @@ export default class PicgoPlugin extends Plugin {
         label,
         click: async () => {
           try {
-            this.noticeInfo("正在压缩图片...")
+            this.noticeInfo(this.i18n.compressImageProgress ?? "正在压缩图片...")
             const api = await this.getReadyPicGoPostApi()
             const result = await compressAndReplaceImage(api, blockId, imageUrl, img.src, target)
             if (!result) {
-              this.noticeSuccess(api.siyuanApi, "未生成更小的图片，已保留原图。请检查该格式的压缩设置。")
+              this.noticeSuccess(api.siyuanApi, this.i18n.compressImageUnchanged ?? "未生成更小的图片，已保留原图。请检查该格式的压缩设置。")
               return
             }
             const size = (bytes: number) => `${(bytes / 1024).toFixed(1)} KB`
-            const status = result.compressedSize < result.originalSize ? "图片已压缩并替换" : "图片已缩放并替换"
+            const status = result.compressedSize < result.originalSize
+              ? this.i18n.compressImageSuccess ?? "图片已压缩并替换"
+              : this.i18n.compressImageResized ?? "图片已缩放并替换"
             this.noticeSuccess(api.siyuanApi, `${status}：${size(result.originalSize)} → ${size(result.compressedSize)}`)
           } catch (error) {
-            const message = `压缩或替换失败：${String(error)}`
+            const message = `${this.i18n.compressImageError ?? "压缩或替换失败"}：${String(error)}`
             if (this.siyuanApi) {
               this.siyuanApi.pushErrMsg({ msg: message, timeout: 7000 })
             }

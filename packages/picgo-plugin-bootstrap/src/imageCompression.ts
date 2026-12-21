@@ -18,6 +18,17 @@ const localImageExtensions: Record<string, string> = {
   "image/apng": ".png",
 }
 
+function normalizeMime(contentType: string): string {
+  return contentType.split(";")[0].trim().toLowerCase()
+}
+
+function formatMarkdownDestination(destination: string, originallyWrapped = false): string {
+  if (/[<>\r\n]/.test(destination)) {
+    throw new Error("图片地址包含无法写入 Markdown 链接的字符，未替换文档")
+  }
+  return originallyWrapped || /[\s()]/.test(destination) ? `<${destination}>` : destination
+}
+
 export function replaceSelectedImage(markdown: string, source: string, destination: string): string {
   const literal = source.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
   const target = new RegExp(`(!\\[(?:\\\\.|[^\\]\\\\])*\\]\\()(${literal}|<${literal}>)(?=[\\t )])`, "g")
@@ -25,7 +36,7 @@ export function replaceSelectedImage(markdown: string, source: string, destinati
     throw new Error("无法唯一定位当前块中的图片链接，未替换文档")
   }
   return markdown.replace(target, (_, prefix, link) => (
-    `${prefix}${link.startsWith("<") ? `<${destination}>` : destination}`
+    `${prefix}${formatMarkdownDestination(destination, link.startsWith("<"))}`
   ))
 }
 
@@ -53,14 +64,17 @@ export async function compressAndReplaceImage(
   if (url.protocol !== "http:" && url.protocol !== "https:") {
     throw new Error("不支持此图片地址")
   }
-  const response = await fetch(url)
-  if (!response.ok) throw new Error(`读取原图失败（HTTP ${response.status}）`)
-  const original = await response.blob()
+  const original = await downloadRemoteImage(siyuan, url)
+  if (!original.size) throw new Error("图床未返回图片数据")
   const sourceName = url.pathname.split("/").pop() ?? ""
-  const name = /\.(?:jpe?g|png|gif)$/i.test(sourceName)
-    ? sourceName
-    : `image${extensionByMime[original.type] ?? ""}`
-  const input = new File([original], name, { type: original.type })
+  const mime = normalizeMime(original.type)
+  const extension = extensionByMime[mime]
+  const hasSupportedName = /\.(?:jpe?g|png|gif)$/i.test(sourceName)
+  if (!hasSupportedName && !extension) {
+    throw new Error(`不支持的图片类型${mime ? `（${mime}）` : ""}，无法确定压缩文件的扩展名`)
+  }
+  const name = hasSupportedName ? sourceName : `image${extension}`
+  const input = new File([original], name, { type: mime })
   const compressed = await compressImageFile(input, ctx.getConfig<IConfig["uploadCompression"]>("uploadCompression"))
   if (!compressed) return
 
@@ -87,7 +101,7 @@ async function saveLocalAsset(siyuan: SiyuanApi, file: File): Promise<string> {
   const form = new FormData()
   form.append("assetsDirPath", "/assets/")
   form.append("file[]", file)
-  const data = await siyuan.uploadAsset(form)
+  const data = (await siyuan.uploadAsset(form)) as unknown as { succMap?: Record<string, string> } | null
   const destination = String(Object.values(data?.succMap ?? {})[0] ?? "")
   if (!destination.startsWith("assets/")) throw new Error("思源未返回新附件路径")
   return destination
@@ -102,14 +116,16 @@ async function replaceUnchangedBlock(siyuan: SiyuanApi, blockId: string, origina
 
 async function downloadRemoteImage(siyuan: SiyuanApi, url: URL): Promise<Blob> {
   const response = await fetch(url, { credentials: "omit", signal: AbortSignal.timeout?.(30_000) }).catch(() => undefined)
-  if (response) {
-    if (!response.ok) throw new Error(`读取原图失败（HTTP ${response.status}）`)
+  if (response?.ok) {
     return response.blob()
   }
+  const fetchStatus = response?.status
 
   const result = await siyuan.forwardProxy(url.href, [], "", "GET", undefined, "text", "base64", 30_000)
-  if (!result || result.status < 200 || result.status >= 300 || typeof result.status !== "number") {
-    throw new Error(`思源代理读取原图失败${result?.status ? `（HTTP ${result.status}）` : ""}`)
+  const proxyStatus = typeof result?.status === "number" ? result.status : undefined
+  if (!result || proxyStatus === undefined || proxyStatus < 200 || proxyStatus >= 300) {
+    const status = proxyStatus || fetchStatus
+    throw new Error(`思源代理读取原图失败${status ? `（HTTP ${status}）` : ""}`)
   }
   if (result.bodyEncoding !== "base64" || typeof result.body !== "string") {
     throw new Error("思源代理未返回图片数据")
@@ -126,8 +142,8 @@ export async function localizeAndReplaceImage(siyuan: SiyuanApi, blockId: string
   replaceSelectedImage(markdown, source, source)
 
   const original = await downloadRemoteImage(siyuan, url)
-  const mime = original.type.split(";")[0].trim().toLowerCase()
-  const extension = Object.hasOwn(localImageExtensions, mime) ? localImageExtensions[mime] : undefined
+  const mime = normalizeMime(original.type)
+  const extension = Object.prototype.hasOwnProperty.call(localImageExtensions, mime) ? localImageExtensions[mime] : undefined
   const suffix = extension ?? ((!mime || mime === "application/octet-stream")
     ? url.pathname.match(/\.(?:jpe?g|png|gif|webp|avif|bmp|ico|tiff?|apng)$/i)?.[0].toLowerCase()
     : undefined)

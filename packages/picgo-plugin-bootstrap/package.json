@@ -11,6 +11,7 @@
     "dev": "vite build --watch",
     "build": "vite build",
     "start": "vite preview",
+    "lint": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest --watch"
   },

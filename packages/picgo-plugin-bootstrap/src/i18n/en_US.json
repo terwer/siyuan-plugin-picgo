@@ -6,5 +6,10 @@
   "localizeAndReplaceImage": "Save as local asset and replace",
   "localizeImageProgress": "Saving remote image...",
   "localizeImageSuccess": "Image saved as a local asset and replaced",
-  "localizeImageError": "Could not save or replace the image"
+  "localizeImageError": "Could not save or replace the image",
+  "compressImageProgress": "Compressing image...",
+  "compressImageUnchanged": "No smaller image was generated; the original is kept. Check the compression settings for this format.",
+  "compressImageSuccess": "Image compressed and replaced",
+  "compressImageResized": "Image resized and replaced",
+  "compressImageError": "Compression or replacement failed"
 }
