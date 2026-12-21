@@ -23,7 +23,7 @@
  * questions.
  */
 
-import PicgoPlugin from "./index"
+import type PicgoPlugin from "./index"
 
 export const initStatusBar = (pluginInstance: PicgoPlugin) => {
   const statusBarTemplate = document.createElement("template")
@@ -37,6 +37,12 @@ export const initStatusBar = (pluginInstance: PicgoPlugin) => {
 }
 
 export const updateStatusBar = (pluginInstance: PicgoPlugin, statusText: string) => {
-  // console.log(pluginInstance.statusBarElement)
-  pluginInstance.statusBarElement.innerHTML = `<div class="toolbar__item b3-tooltips b3-tooltips__w" aria-label="update image status" style="font-size: 12px;">${statusText}</div>`
+  const container = pluginInstance.statusBarElement as HTMLElement | undefined
+  if (!container) return
+  const statusItem = document.createElement("div")
+  statusItem.className = "toolbar__item b3-tooltips b3-tooltips__w"
+  statusItem.setAttribute("aria-label", "update image status")
+  statusItem.style.fontSize = "12px"
+  statusItem.textContent = statusText
+  container.replaceChildren(statusItem)
 }

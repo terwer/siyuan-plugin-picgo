@@ -86,3 +86,4 @@ export {
   type PicGoValidationFieldError,
   type PicGoValidationResult,
 } from "./headless"
+export { compressImageFile } from "./plugins/uploadCompression"

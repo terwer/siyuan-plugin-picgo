@@ -1,4 +1,4 @@
-import uploader, { IUploadResult } from "./s3/uploader"
+import uploader, { IUploadResult, resolveUploadTimeoutSeconds } from "./s3/uploader"
 import { formatPath } from "./s3/utils"
 import { IAwsS3Config, IPicGo, IPluginConfig } from "../../types"
 import { ILocalesKey } from "../../i18n/zh-CN"
@@ -218,6 +218,23 @@ const config = (ctx: IPicGo): IPluginConfig[] => {
       },
       get message() {
         return ctx.i18n.translate<ILocalesKey>("PICBED_AWSS3PLIST_MESSAGE_ACL")
+      },
+    },
+    {
+      name: "uploadTimeoutSeconds",
+      type: "input",
+      default: String(resolveUploadTimeoutSeconds(userConfig.uploadTimeoutSeconds) ?? 60),
+      required: false,
+      // 仅接受 1–600 的整数（允许首尾空白），无效值回退为 60 秒。
+      validate: (value: unknown) => resolveUploadTimeoutSeconds(value) !== undefined,
+      get prefix() {
+        return ctx.i18n.translate<ILocalesKey>("PICBED_AWSS3PLIST_UPLOAD_TIMEOUT")
+      },
+      get alias() {
+        return ctx.i18n.translate<ILocalesKey>("PICBED_AWSS3PLIST_UPLOAD_TIMEOUT")
+      },
+      get message() {
+        return ctx.i18n.translate<ILocalesKey>("PICBED_AWSS3PLIST_MESSAGE_UPLOAD_TIMEOUT")
       },
     },
     {

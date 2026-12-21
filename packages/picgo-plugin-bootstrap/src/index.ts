@@ -25,6 +25,7 @@ import { icons } from "./utils/svg"
 import { configureLogging } from "./logging"
 import { EditorScopeTracker } from "./editorScope"
 import type { EditorScope } from "./utils/pageUtil"
+import { compressAndReplaceImage, localizeAndReplaceImage } from "./imageCompression"
 
 // Configure the zhi loggers before the plugin and its bundled libraries log.
 configureLogging()
@@ -38,8 +39,14 @@ export default class PicgoPlugin extends Plugin {
   private siyuanApi?: any
   private pasteTakeoverSnapshot?: PasteTakeoverConfig
 
-  constructor(options: { app: App; id: string; name: string; i18n: IObject }) {
-    super(options)
+  constructor(options: { app: App; id?: string; name: string; displayName?: string; i18n: IObject }) {
+    super({
+      ...options,
+      // 与 plugin.json 中的默认 displayName 保持一致；宿主传入时优先使用宿主值。
+      displayName: options.displayName ?? "PicGo picbed",
+      // 思源 i18n 文件均为字符串表，与 Plugin 基类声明对齐。
+      i18n: options.i18n as unknown as Record<string, string>,
+    })
 
     this.logger = simpleLogger("index", "picgo-plugin", isDev)
     this.pasteEventAdapter = new PasteEventAdapter()
@@ -169,8 +176,9 @@ export default class PicgoPlugin extends Plugin {
     }
 
     const elem = detail.element as HTMLElement
-    const img = elem.querySelector("img")
-    const imageUrl = img.getAttribute("src")
+    const img = elem instanceof HTMLImageElement ? elem : elem?.querySelector("img")
+    const imageUrl = img?.getAttribute("src")
+    if (!img || !imageUrl) return
     const alt = img.getAttribute("alt")
 
     // 使用 PicGo 插件上传
@@ -197,6 +205,59 @@ export default class PicgoPlugin extends Plugin {
         }
       },
     })
+
+    const blockId = img.closest("[data-node-id]")?.getAttribute("data-node-id")
+    if (!blockId) return
+    if (/^https?:\/\//i.test(imageUrl)) {
+      context.push({
+        iconHTML: `<span class="iconfont-icon">${icons.iconTopbar}</span>`,
+        label: this.i18n.localizeAndReplaceImage ?? "保存为本地资源并替换",
+        click: async () => {
+          let siyuanApi = this.siyuanApi
+          try {
+            this.noticeInfo(this.i18n.localizeImageProgress ?? "正在保存图床图片...")
+            siyuanApi = (await this.getReadyPicGoPostApi()).siyuanApi
+            await localizeAndReplaceImage(siyuanApi, blockId, imageUrl)
+            this.noticeSuccess(siyuanApi, this.i18n.localizeImageSuccess ?? "图片已保存为本地附件并替换")
+          } catch (error) {
+            const message = `${this.i18n.localizeImageError ?? "保存或替换图片失败"}：${String(error)}`
+            if (siyuanApi) this.noticeError(siyuanApi, message)
+            else this.noticeInfo(message)
+          }
+        },
+      })
+    }
+    for (const [target, label] of [
+      ["assets", this.i18n.compressAndReplaceLocal ?? "本地压缩并替换"],
+      ["picgo", this.i18n.compressAndReplaceUpload ?? "压缩后上传并替换"],
+    ] as const) {
+      context.push({
+        iconHTML: `<span class="iconfont-icon">${icons.iconTopbar}</span>`,
+        label,
+        click: async () => {
+          try {
+            this.noticeInfo(this.i18n.compressImageProgress ?? "正在压缩图片...")
+            const api = await this.getReadyPicGoPostApi()
+            const result = await compressAndReplaceImage(api, blockId, imageUrl, img.src, target)
+            if (!result) {
+              this.noticeSuccess(api.siyuanApi, this.i18n.compressImageUnchanged ?? "未生成更小的图片，已保留原图。请检查该格式的压缩设置。")
+              return
+            }
+            const size = (bytes: number) => `${(bytes / 1024).toFixed(1)} KB`
+            const status = result.compressedSize < result.originalSize
+              ? this.i18n.compressImageSuccess ?? "图片已压缩并替换"
+              : this.i18n.compressImageResized ?? "图片已缩放并替换"
+            this.noticeSuccess(api.siyuanApi, `${status}：${size(result.originalSize)} → ${size(result.compressedSize)}`)
+          } catch (error) {
+            const message = `${this.i18n.compressImageError ?? "压缩或替换失败"}：${String(error)}`
+            if (this.siyuanApi) {
+              this.siyuanApi.pushErrMsg({ msg: message, timeout: 7000 })
+            }
+            this.noticeInfo(message)
+          }
+        },
+      })
+    }
   }
   // ===================================================================================================================
 

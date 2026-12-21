@@ -126,6 +126,8 @@ export const EN: ILocales = {
   PICBED_AWSS3PLIST_REJECTUNAUTHORIZED: "Set RejectUnauthorized",
   PICBED_AWSS3PLIST_ACL: "Set ACL",
   PICBED_AWSS3PLIST_CORS_PROXY: "Use CORS Proxy",
+  PICBED_AWSS3PLIST_UPLOAD_TIMEOUT: "Upload timeout (seconds)",
+  PICBED_AWSS3PLIST_MESSAGE_UPLOAD_TIMEOUT: "Enter an integer from 1 to 600; blank or invalid values use 60 seconds",
   PICBED_AWSS3PLIST_MESSAGE_ACCESSKEYID: "Ex. AKIAxxxxxxxxxxxxx",
   PICBED_AWSS3PLIST_MESSAGE_SECRET_ACCESSKEY: "Ex. xxxxxxxxxx",
   PICBED_AWSS3PLIST_MESSAGE_BUCKET: "Ex. test",

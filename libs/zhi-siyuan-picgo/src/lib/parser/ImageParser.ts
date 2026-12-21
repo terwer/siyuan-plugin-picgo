@@ -138,28 +138,61 @@ export class ImageParser {
   // }
 
   public parseRemoteImagesToArray(markdownText: string): ParsedImage[] {
+    const entries: Array<{ index: number; image: ParsedImage }> = []
+
     // 不再要求图片地址必须带常见扩展名：外链图床经常使用无扩展名地址或
     // 带查询参数的地址（如 ?imageView2/...）。是否真的是图片由 PicGo 下载时校验。
-    const regex = /!\[([^\]]*)\]\(\s*(https?:\/\/[^\s)]+)(?:\s+["']([^"']*)["'])?\s*(?:\{([^}]*)\})?\s*\)/g
+    // 支持标准 Markdown 外链、协议相对地址（//cdn...）以及尖括号包裹的地址。
+    const markdownRegex =
+      /!\[([^\]]*)\]\(\s*((?:https?:)?\/\/[^\s)]+)(?:\s+["']([^"']*)["'])?\s*(?:\{([^}]*)\})?\s*\)/g
+    const markdownAngleRegex =
+      /!\[([^\]]*)\]\(\s*<((?:https?:)?\/\/[^>\s]+)>(?:\s+["']([^"']*)["'])?\s*(?:\{([^}]*)\})?\s*\)/g
+    // 第三方插件可能把外链图片写成 HTML <img>。
+    const htmlImgRegex = /<img\b[^>]*\bsrc\s*=\s*["']((?:https?:)?\/\/[^"']+)["'][^>]*>/gi
 
-    const parsedImages: ParsedImage[] = []
-    let match
-
-    while ((match = regex.exec(markdownText)) !== null) {
-      const altText = match[1] ? match[1] : ""
-      const url = match[2] ? match[2] : ""
-      const title = match[3] ? match[3] : ""
-
-      parsedImages.push({
-        url,
-        alt: altText,
-        title,
-        isLocal: false,
-        blockId: "",
+    for (const match of markdownText.matchAll(markdownRegex)) {
+      entries.push({
+        index: match.index ?? 0,
+        image: {
+          url: match[2] ?? "",
+          alt: match[1] ?? "",
+          title: match[3] ?? "",
+          isLocal: false,
+          blockId: "",
+        },
+      })
+    }
+    for (const match of markdownText.matchAll(markdownAngleRegex)) {
+      entries.push({
+        index: match.index ?? 0,
+        image: {
+          url: match[2] ?? "",
+          alt: match[1] ?? "",
+          title: match[3] ?? "",
+          isLocal: false,
+          blockId: "",
+        },
+      })
+    }
+    for (const match of markdownText.matchAll(htmlImgRegex)) {
+      const rawTag = match[0] ?? ""
+      const altMatch = rawTag.match(/\balt\s*=\s*["']([^"']*)["']/i)
+      const titleMatch = rawTag.match(/\btitle\s*=\s*["']([^"']*)["']/i)
+      entries.push({
+        index: match.index ?? 0,
+        image: {
+          url: match[1] ?? "",
+          alt: altMatch?.[1] ?? "",
+          title: titleMatch?.[1] ?? "",
+          isLocal: false,
+          blockId: "",
+        },
       })
     }
 
-    return parsedImages
+    // 保持外链图片在正文中的出现顺序。
+    entries.sort((left, right) => left.index - right.index)
+    return entries.map((entry) => entry.image)
   }
 
   // /**
@@ -265,7 +298,8 @@ export class ImageParser {
    *
    * 本地图片由 {@link replaceImagesWithImageItemArray} 处理；外链图片没有
    * `assets/` 前缀，需要按原始 URL 精确替换。只替换上传成功（isLocal 已变为 false）
-   * 且地址确实变化的条目，失败时保留原链接。
+   * 且地址确实变化的条目，失败时保留原链接。按 URL 文本替换可同时覆盖普通
+   * Markdown、尖括号包裹地址、协议相对地址以及 HTML `<img src>`。
    *
    * @param content 正文
    * @param items 图片列表

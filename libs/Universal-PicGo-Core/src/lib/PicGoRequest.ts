@@ -135,11 +135,12 @@ async function siyuanProxyInterceptor(
     }
   }
   const payload = CodingUtil.encodeToBase64String(payloadBuf)
+  const timeout = options.timeout
 
   const body = {
     url: options.url,
     method: options.method,
-    timeout: 7000,
+    timeout: typeof timeout === "number" && Number.isFinite(timeout) && timeout > 0 ? timeout : 7000,
     contentType: contentType,
     headers: [headers],
     payload: payload,
